@@ -1,0 +1,24 @@
+[package]
+name = "zsatc-hub"
+version = "1.0.0"
+edition = "2021"
+description = "ZSATC Hub - Hub status, KDP Money Tracker, and Lenovo Boost in one fast Rust desktop app"
+license = "MIT"
+
+[[bin]]
+name = "zsatc-hub"
+path = "src/main.rs"
+
+[dependencies]
+# glow renderer only (no wgpu): smaller exe, faster startup, faster builds
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "clipboard", "links", "x11", "wayland"] }
+sysinfo = "0.40.5"
+ureq = "3.6.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
