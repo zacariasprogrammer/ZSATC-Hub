@@ -29,6 +29,23 @@ const GLOBAL_CONFIG_URL: &str =
 const GITHUB_CONFIG_API: &str =
     "https://api.github.com/repos/zacariasprogrammer/ZaquiMessenger-Mobile/contents/config.json";
 const ALLOWED_USERS: [&str; 2] = ["ZaquitoTheBest", "Wally Meta"];
+const SUPPORT_EMAIL: &str = "zacariasallen@proton.me";
+
+/// Open the default mail app addressed to ZMM support (no Chrome needed).
+fn open_support_email() -> String {
+    let mailto = format!("mailto:{SUPPORT_EMAIL}?subject=ZaquiMessenger%20Support");
+    #[cfg(target_os = "windows")]
+    let result = std::process::Command::new("cmd")
+        .args(["/C", "start", "", &mailto]).spawn();
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("open").arg(&mailto).spawn();
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    let result = std::process::Command::new("xdg-open").arg(&mailto).spawn();
+    match result {
+        Ok(_) => format!("Opening your mail app to {SUPPORT_EMAIL}..."),
+        Err(e) => format!("Could not open your mail app: {e}. Copy the email and send it yourself."),
+    }
+}
 
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
@@ -510,6 +527,7 @@ struct HubApp {
     token_input: String,
     pending_global: Option<String>,
     hub_message: String,
+    support_message: String,
     // kdp
     kdp: KdpData,
     kdp_message: String,
@@ -560,6 +578,7 @@ impl HubApp {
             history: Vec::new(), global_current: None, global_rx: None,
             global_message: String::new(), token_input: String::new(),
             pending_global: None, hub_message: String::new(),
+            support_message: String::new(),
             kdp: load_kdp(), kdp_message: String::new(),
             sale_date: String::new(), sale_book: 0, sale_qty: 1,
             author_copies: 10, author_cost: 5.0,
@@ -679,6 +698,22 @@ impl HubApp {
                         }
                     });
                 });
+                ui.add_space(26.0);
+                ui.label(egui::RichText::new(format!("🆘 ZaquiMessenger Support: {SUPPORT_EMAIL}"))
+                    .color(DIM).small());
+                ui.horizontal(|ui| {
+                    ui.add_space((ui.available_width() / 2.0 - 118.0).max(0.0));
+                    if ui.small_button("📋 Copy email").clicked() {
+                        ui.ctx().copy_text(SUPPORT_EMAIL.to_string());
+                        self.support_message = "Support email copied.".into();
+                    }
+                    if ui.small_button("✉️ Email support").clicked() {
+                        self.support_message = open_support_email();
+                    }
+                });
+                if !self.support_message.is_empty() {
+                    ui.label(egui::RichText::new(&self.support_message).color(NEON_GREEN).small());
+                }
             });
         });
         if self.shake_start.map(|t| t.elapsed().as_secs_f32() < 0.5).unwrap_or(false) {
@@ -1077,6 +1112,28 @@ impl HubApp {
             }
             if !self.global_message.is_empty() {
                 ui.label(egui::RichText::new(&self.global_message).color(acc));
+            }
+        });
+
+        ui.add_space(14.0);
+        // ZMM support card
+        egui::Frame::group(ui.style()).show(ui, |ui| {
+            ui.label(egui::RichText::new("🆘 ZaquiMessenger Support").strong().size(16.0).color(acc));
+            ui.label(egui::RichText::new(
+                "Locked out, a door is down, or something looks wrong? Email support — a real person reads it.")
+                .color(DIM));
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(SUPPORT_EMAIL).strong().size(16.0).color(NEON_GREEN));
+                if ui.button("📋 Copy email").clicked() {
+                    ui.ctx().copy_text(SUPPORT_EMAIL.to_string());
+                    self.support_message = "Support email copied — paste it anywhere.".into();
+                }
+                if ui.button(egui::RichText::new("✉️ Email support").strong()).clicked() {
+                    self.support_message = open_support_email();
+                }
+            });
+            if !self.support_message.is_empty() {
+                ui.label(egui::RichText::new(&self.support_message).color(acc));
             }
         });
 

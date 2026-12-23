@@ -50,6 +50,14 @@ Theme accent (neon blue/red/purple), splash on/off, auto-check interval,
 start-with-Windows toggle — saved locally and loaded at startup.
 Overview widgets up top: active door, RAM %, KDP earned, cert days.
 
+## 🆘 ZaquiMessenger Support
+
+Need help with ZaquiMessenger (ZMM)? Email **zacariasallen@proton.me**.
+
+The Hub tab has a Support card with **Copy email** and **Email support**
+(opens your default mail app with the subject prefilled). The login screen
+shows the support email too, so you can reach support even when locked out.
+
 ## Build
 
 GitHub Actions (`.github/workflows/build-windows.yml`) builds
