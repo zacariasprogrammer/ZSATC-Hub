@@ -250,10 +250,187 @@ fn gb(bytes: u64) -> f64 {
     bytes as f64 / 1_073_741_824.0
 }
 
+// ---------------------------------------------------------------- splash
+
+/// Total glitch opening animation length. Short on purpose: instant-startup feel.
+const SPLASH_SECONDS: f32 = 1.2;
+const SPLASH_FADE_SECONDS: f32 = 0.25;
+
+fn splash_color(color: egui::Color32, alpha: f32) -> egui::Color32 {
+    egui::Color32::from_rgba_unmultiplied(
+        color.r(),
+        color.g(),
+        color.b(),
+        (255.0 * alpha.clamp(0.0, 1.0)) as u8,
+    )
+}
+
+/// Tiny deterministic pseudo-random in 0.0..1.0 from a seed (no rand crate).
+fn splash_rand(seed: u32) -> f32 {
+    let mut x = seed.wrapping_mul(2_654_435_761).wrapping_add(1);
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    (x % 10_000) as f32 / 10_000.0
+}
+
+/// ~1.2s glitch boot splash: dark screen, RGB-split "ZSATC HUB", slice jitter,
+/// scanlines, flicker, loading bar. Purely visual; click/key skips it.
+fn draw_glitch_splash(ctx: &egui::Context, elapsed: f32) {
+    let progress = (elapsed / SPLASH_SECONDS).clamp(0.0, 1.0);
+    let fade = if elapsed > SPLASH_SECONDS - SPLASH_FADE_SECONDS {
+        1.0 - (elapsed - (SPLASH_SECONDS - SPLASH_FADE_SECONDS)) / SPLASH_FADE_SECONDS
+    } else {
+        1.0
+    };
+    // Glitch steps at ~24 fps so offsets jump instead of sliding smoothly.
+    let tick = (elapsed * 24.0) as u32;
+    let flicker = if splash_rand(tick.wrapping_mul(7) + 3) < 0.08 {
+        0.35
+    } else {
+        1.0
+    };
+    let alpha = fade * flicker;
+
+    let painter = ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Foreground,
+        egui::Id::unique("zsatc_glitch_splash"),
+    ));
+    let rect = ctx.viewport_rect();
+    let center = rect.center();
+
+    // Dark background.
+    painter.rect_filled(
+        rect,
+        0.0,
+        splash_color(egui::Color32::from_rgb(5, 8, 18), fade),
+    );
+
+    // Scanlines.
+    let mut y = rect.top();
+    while y < rect.bottom() {
+        painter.line_segment(
+            [egui::pos2(rect.left(), y), egui::pos2(rect.right(), y)],
+            egui::Stroke::new(
+                1.0,
+                splash_color(egui::Color32::from_rgb(0, 200, 255), alpha * 0.05),
+            ),
+        );
+        y += 6.0;
+    }
+
+    // Horizontal glitch slices: neon bars jumping to random rows.
+    for i in 0..7u32 {
+        let r = splash_rand(tick.wrapping_mul(31) + i * 101);
+        if r < 0.45 {
+            continue;
+        }
+        let slice_y = rect.top() + splash_rand(tick + i * 57) * rect.height();
+        let slice_h = 2.0 + splash_rand(tick + i * 13) * 10.0;
+        let shift = (splash_rand(tick + i * 71) - 0.5) * 60.0;
+        let color = if i % 2 == 0 { NEON_BLUE } else { NEON_RED };
+        painter.rect_filled(
+            egui::Rect::from_min_size(
+                egui::pos2(rect.left() + shift, slice_y),
+                egui::vec2(rect.width(), slice_h),
+            ),
+            0.0,
+            splash_color(color, alpha * 0.16),
+        );
+    }
+
+    // Title grows in fast, then holds.
+    let grow = (elapsed / 0.3).clamp(0.0, 1.0);
+    let grow = 1.0 - (1.0 - grow) * (1.0 - grow);
+    let font_size = 52.0 + 22.0 * grow;
+    let title_font = egui::FontId::monospace(font_size);
+    let title_pos = egui::pos2(center.x, center.y - 40.0);
+
+    // RGB split: blue copy left, red copy right, white core. Burst offsets.
+    let burst = splash_rand(tick.wrapping_mul(17) + 5);
+    let split = if burst < 0.35 {
+        3.0 + burst * 22.0
+    } else {
+        2.0
+    };
+    let jitter_y = (splash_rand(tick.wrapping_mul(19) + 9) - 0.5) * split;
+    painter.text(
+        title_pos + egui::vec2(-split, jitter_y),
+        egui::Align2::CENTER_CENTER,
+        "ZSATC HUB",
+        title_font.clone(),
+        splash_color(NEON_BLUE, alpha * 0.85),
+    );
+    painter.text(
+        title_pos + egui::vec2(split, -jitter_y),
+        egui::Align2::CENTER_CENTER,
+        "ZSATC HUB",
+        title_font.clone(),
+        splash_color(NEON_RED, alpha * 0.85),
+    );
+    painter.text(
+        title_pos,
+        egui::Align2::CENTER_CENTER,
+        "ZSATC HUB",
+        title_font,
+        splash_color(egui::Color32::WHITE, alpha),
+    );
+
+    // Subtitle.
+    painter.text(
+        egui::pos2(center.x, center.y + 28.0),
+        egui::Align2::CENTER_CENTER,
+        "Z S A T C   C l o u d   S e c u r i t y",
+        egui::FontId::proportional(17.0),
+        splash_color(DIM, alpha),
+    );
+
+    // Loading bar: blue-to-red fill tracking splash progress.
+    let bar_w = 340.0;
+    let bar_rect = egui::Rect::from_center_size(
+        egui::pos2(center.x, center.y + 78.0),
+        egui::vec2(bar_w, 8.0),
+    );
+    painter.rect_filled(
+        bar_rect,
+        4.0,
+        splash_color(egui::Color32::from_rgb(30, 40, 60), alpha),
+    );
+    let fill_w = bar_w * progress;
+    if fill_w > 2.0 {
+        let blue_w = fill_w * 0.7;
+        painter.rect_filled(
+            egui::Rect::from_min_size(bar_rect.min, egui::vec2(blue_w, 8.0)),
+            4.0,
+            splash_color(NEON_BLUE, alpha),
+        );
+        if fill_w > blue_w {
+            painter.rect_filled(
+                egui::Rect::from_min_size(
+                    egui::pos2(bar_rect.min.x + blue_w, bar_rect.min.y),
+                    egui::vec2(fill_w - blue_w, 8.0),
+                ),
+                4.0,
+                splash_color(NEON_RED, alpha),
+            );
+        }
+    }
+    painter.text(
+        egui::pos2(center.x, center.y + 106.0),
+        egui::Align2::CENTER_CENTER,
+        format!("LOADING {:.0}%", progress * 100.0),
+        egui::FontId::monospace(13.0),
+        splash_color(NEON_GREEN, alpha),
+    );
+}
+
 // ---------------------------------------------------------------- app
 
 struct HubApp {
     tab: Tab,
+    // Glitch opening animation (visual only; status check starts immediately)
+    splash_start: Instant,
+    splash_done: bool,
     // Hub
     servers: Vec<ServerStatus>,
     status_rx: Option<Receiver<Vec<ServerStatus>>>,
@@ -278,6 +455,8 @@ impl HubApp {
         };
         let mut app = Self {
             tab: Tab::Hub,
+            splash_start: Instant::now(),
+            splash_done: false,
             servers: vec![
                 ServerStatus {
                     label: "Principal (.app)".into(),
@@ -397,7 +576,39 @@ fn load_books() -> Vec<BookRow> {
 
 impl eframe::App for HubApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        // Status check was already kicked off in HubApp::new(), before the
+        // splash — the animation never blocks startup work.
         self.poll_status();
+
+        if !self.splash_done {
+            let elapsed = self.splash_start.elapsed().as_secs_f32();
+            let skip = ui.ctx().input(|i| {
+                i.pointer.any_pressed()
+                    || i.events
+                        .iter()
+                        .any(|e| matches!(e, egui::Event::Key { pressed: true, .. }))
+            });
+            if skip || elapsed >= SPLASH_SECONDS {
+                self.splash_done = true;
+            } else {
+                ui.ctx().request_repaint();
+                if elapsed < SPLASH_SECONDS - SPLASH_FADE_SECONDS {
+                    draw_glitch_splash(ui.ctx(), elapsed);
+                    return;
+                }
+                // Last slice: draw the real UI underneath, splash fades out on top.
+                self.main_ui(ui);
+                draw_glitch_splash(ui.ctx(), elapsed);
+                return;
+            }
+        }
+
+        self.main_ui(ui);
+    }
+}
+
+impl HubApp {
+    fn main_ui(&mut self, ui: &mut egui::Ui) {
         if self.status_rx.is_some() {
             ui.ctx().request_repaint_after(Duration::from_millis(200));
         }

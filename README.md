@@ -21,6 +21,10 @@ One fast Rust desktop app with all three modules Zacarias picked:
 Instant startup, tiny memory use, one single `.exe`. No Electron, no WebView,
 no Node, no browser tab. Built with [eframe/egui](https://github.com/emilk/egui).
 
+Opening animation: a ~1.2-second neon glitch boot splash (RGB-split
+"ZSATC HUB", slice jitter, loading bar) that fades into the Hub — click or
+press any key to skip it; startup work runs behind it, so nothing is slowed down.
+
 **No console window:** the release build uses
 `#![windows_subsystem = "windows"]`, so double-clicking `ZSATC-Hub.exe` opens
 only the clean app — no black log window behind it. Logs only appear in the
