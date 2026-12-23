@@ -1,6 +1,6 @@
 [package]
 name = "zsatc-hub"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
 description = "ZSATC Hub - Hub status, KDP Money Tracker, and Lenovo Boost in one fast Rust desktop app"
 license = "MIT"
@@ -16,6 +16,10 @@ sysinfo = "0.40.5"
 ureq = "3.6.0"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0"
+sha2 = "0.10"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
 
 [profile.release]
 opt-level = 3
